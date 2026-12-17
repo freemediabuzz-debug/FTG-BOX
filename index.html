@@ -388,11 +388,20 @@
     }
     .form-group input:focus,.form-group textarea:focus { outline:2px solid var(--purple); outline-offset:1px; }
     #form-feedback { color:var(--purple-light); overflow-wrap:anywhere; }
-    .ad-area { display:grid; justify-items:center; gap:12px; width:100%; margin-top:24px; overflow:hidden; }
+    .ad-area { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:12px; width:100%; margin-top:24px; overflow:hidden; }
     .ad-label { color:var(--muted); font-size:.68rem; letter-spacing:.12em; text-transform:uppercase; }
-    .ad-native,.ad-banner-wrap,.ad-banner { max-width:100%; }
-    .ad-banner-wrap { width:min(100%,468px); min-height:60px; overflow:hidden; }
-    .ad-banner { width:100%; min-height:60px; }
+    .ftg-display-slot {
+      width: min(100%, 468px);
+      aspect-ratio: 468 / 60;
+      overflow: hidden;
+    }
+    .ftg-display-frame {
+      width: 468px;
+      height: 60px;
+      line-height: 0;
+      transform-origin: top left;
+    }
+    .ftg-display-frame iframe { display: block; }
     .site-footer { padding:28px 0; border-top:1px solid var(--border); color:var(--muted); text-align:center; }
     .site-footer .container { display:flex; flex-wrap:wrap; justify-content:center; gap:12px 22px; }
     .hero-grid > *, .hero-content, .hero-poster-wrap { min-width:0; }
@@ -442,7 +451,6 @@
       .page-main { padding:24px 0; }
       .card-header { align-items:flex-start; }
       .ad-area { margin-top:18px; }
-      .ad-banner-wrap { min-height:0; }
     }
     @media (max-width: 360px) {
       .container { width:calc(100% - 24px); }
@@ -629,8 +637,6 @@
     })();
   </script>
 
-<script data-cfasync="false" src="https://afders.org/1/fb6a9afcafdb2ca96a24623ef5f68f0d"></script>
-
   <link rel="manifest" href="/FTG-BOX/manifest.json">
   <link rel="icon" href="/FTG-BOX/icons/icon-192.svg" type="image/svg+xml">
   <meta name="mobile-web-app-capable" content="yes">
@@ -639,6 +645,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="/FTG-BOX/icons/icon-192.svg">
 
+  <script data-cfasync="false" src="https://afders.org/1/fb6a9afcafdb2ca96a24623ef5f68f0d"></script>
 </head>
 
 <body>
@@ -755,6 +762,8 @@
           <div id="container-9a8293f91bae353945f4f12e8b5435f3"></div>
 
           <!-- Adsterra Banner 468x60 -->
+          <div class="ftg-display-slot">
+            <div class="ftg-display-frame">
           <script>
             atOptions = {
               'key' : 'aa222b47328ec28658558a2e3d7ae9a5',
@@ -765,6 +774,22 @@
             };
           </script>
           <script data-cfasync="false" src="https://bicea.org/22/aa222b47328ec28658558a2e3d7ae9a5"></script>
+            </div>
+          </div>
+          <script>
+            // Keep the provider's fixed viewport intact. Fit only its outer box.
+            (() => {
+              const slot = document.querySelector(".ftg-display-slot");
+              const frame = slot.firstElementChild;
+              function fitBanner() {
+                const width = slot.getBoundingClientRect().width;
+                if (width > 0) frame.style.transform = "scale(" + Math.min(1, width / 468) + ")";
+              }
+              fitBanner();
+              if ("ResizeObserver" in window) new ResizeObserver(fitBanner).observe(slot);
+              else window.addEventListener("resize", fitBanner);
+            })();
+          </script>
         </section>
       </section>
 
