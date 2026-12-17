@@ -1270,13 +1270,15 @@
         if (!width || !height) return;
         // Give Drive's own controls a wider layout viewport on narrow screens.
         // Scale both axes together. Never resize the document inside the iframe.
-        if (width >= 448) {
+        // Below 640 x 360 the embedded viewer can clip its bottom control row.
+        const previewWidth = 640;
+        if (width >= previewWidth) {
           for (const name of ["width", "height", "scale"]) frame.style.removeProperty("--preview-" + name);
           return;
         }
-        const scale = width / 448;
-        frame.style.setProperty("--preview-width", width / scale + "px");
-        frame.style.setProperty("--preview-height", height / scale + "px");
+        const scale = width / previewWidth;
+        frame.style.setProperty("--preview-width", previewWidth + "px");
+        frame.style.setProperty("--preview-height", previewWidth * 9 / 16 + "px");
         frame.style.setProperty("--preview-scale", "scale(" + scale + ")");
       }
 
