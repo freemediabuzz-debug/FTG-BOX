@@ -261,6 +261,13 @@
       background: #000;
       box-shadow: var(--shadow), 0 0 28px rgba(139,92,246,.10);
     }
+    @media (orientation: landscape) and (max-height: 540px) {
+      .player-shell {
+        max-width: calc(100vh * 16 / 9);
+        max-width: calc(100svh * 16 / 9);
+        margin-inline: auto;
+      }
+    }
     .player-frame {
       position: relative;
       width: 100%;
@@ -278,34 +285,6 @@
       border: 0;
       background: #000;
     }
-    .player-placeholder {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 20px;
-      text-align: center;
-      background: #11111a;
-    }
-    .player-placeholder p { max-width: 48ch; margin: 0; color: var(--muted); font-size: .9rem; }
-    /* Click-to-load YouTube facade: avoids downloading the player until the visitor presses Play. */
-    .youtube-facade {
-      position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%;
-      padding: 0; overflow: hidden; border: 0; background: #000; color: #fff; cursor: pointer;
-    }
-    .youtube-facade img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .78; }
-    .youtube-facade::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.48), rgba(0,0,0,.08)); }
-    .youtube-play-icon {
-      position: relative; z-index: 1; display: grid; place-items: center; width: 76px; height: 54px;
-      border-radius: 16px; background: #f00; color: #fff; font-size: 26px; box-shadow: 0 8px 28px rgba(0,0,0,.45);
-      transition: transform .18s ease, background .18s ease;
-    }
-    .youtube-facade:hover .youtube-play-icon { transform: scale(1.08); background: #d00; }
-    .youtube-facade:focus-visible { outline: 3px solid var(--purple-light); outline-offset: -4px; }
-    .youtube-facade-label { position: absolute; z-index: 1; left: 14px; bottom: 12px; color: #fff; font-size: .82rem; font-weight: 700; text-shadow: 0 1px 4px #000; }
     .player-footnote { margin: 12px 0 0; color: var(--muted); font-size: .83rem; }
 
 
@@ -683,19 +662,22 @@
         <div class="section-heading">
           <h2 class="section-title">Now Streaming</h2>
           <p class="section-subtitle">Avengers: Doomsday · Movie Details</p>
-          <span class="stream-badge">YouTube Player</span>
+          <span class="stream-badge">Google Drive Player</span>
         </div>
 
         <div class="player-shell">
           <div class="player-frame" id="video-player">
-            <div class="player-placeholder" id="player-message">
-              <strong>YouTube video is not configured yet</strong>
-              <p>Add a YouTube video ID or video URL in the YOUTUBE_CONFIG section near the bottom of this file.</p>
-            </div>
+            <iframe
+              src="https://drive.google.com/file/d/1_4znzRd2lzfL4FOxcJOHWQr2hT1G3j3s/preview"
+              title="Avengers: Doomsday on Google Drive"
+              loading="lazy"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowfullscreen
+              referrerpolicy="strict-origin-when-cross-origin"></iframe>
           </div>
         </div>
         <p class="player-footnote">
-          Playback note: The video must allow embedding on external websites. Some videos may be unavailable because of the owner's embed settings, age restrictions, regional restrictions, or copyright rules.
+          Select Play to watch here. Use the fullscreen button when available.
         </p>
 
         <!-- Adsterra placements: Native Banner and 468x60 Banner below the video player -->
@@ -801,7 +783,7 @@
       <div class="container"><article class="legal-article surface-card">
         <span class="pill primary">Legal Disclosure</span>
         <h1 class="page-title">Privacy Policy</h1>
-        <p>FTG Box may embed YouTube videos and display advertisements provided by Adsterra. YouTube and advertising partners may process technical information such as IP address, device details, browser data, and use cookies or similar technologies according to their own privacy policies. Ad formats may include banners, Social Bar, and Popunder advertising.</p>
+        <p>FTG Box embeds video from Google Drive and displays advertisements provided by Adsterra. Google and advertising partners may process technical information such as IP address, device details, browser data, and use cookies or similar technologies according to their own privacy policies. Ad formats may include banners, Social Bar, and Popunder advertising.</p>
       </article></div>
     </section>
 
@@ -1263,107 +1245,6 @@
   </footer>
 
   <script>
-    /*
-      YOUTUBE VIDEO CONFIGURATION
-      Paste a YouTube video ID or full YouTube URL below.
-      Example ID: dQw4w9WgXcQ
-      The video owner must allow embedding on external websites.
-    */
-    const YOUTUBE_CONFIG = {
-      youtubeVideoId: "rTcprWQhJEY"
-    };
-
-    // Accept either a YouTube video ID or a standard YouTube URL.
-    function getYouTubeVideoId(value) {
-      const input = String(value || "").trim();
-      if (!input || input === "YOUR_YOUTUBE_VIDEO_ID") return "";
-
-      // A plain YouTube video ID is 11 characters.
-      if (/^[A-Za-z0-9_-]{11}$/.test(input)) return input;
-
-      try {
-        const url = new URL(input);
-        const host = url.hostname.replace(/^www\\./, "").toLowerCase();
-        let id = "";
-
-        if (host === "youtu.be") {
-          id = url.pathname.split("/").filter(Boolean)[0] || "";
-        } else if (
-          host === "youtube.com" ||
-          host === "m.youtube.com" ||
-          host === "youtube-nocookie.com" ||
-          host === "www.youtube-nocookie.com"
-        ) {
-          if (url.pathname === "/watch") {
-            id = url.searchParams.get("v") || "";
-          } else {
-            const parts = url.pathname.split("/").filter(Boolean);
-            if (["embed", "shorts", "live"].includes(parts[0])) id = parts[1] || "";
-          }
-        }
-
-        return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : "";
-      } catch {
-        return "";
-      }
-    }
-
-    // Create a responsive, privacy-enhanced YouTube embed.
-    (function setupVideoPlayer() {
-      const player = document.getElementById("video-player");
-      if (!player) return;
-
-      const videoId = getYouTubeVideoId(YOUTUBE_CONFIG.youtubeVideoId);
-      const message = document.getElementById("player-message");
-
-      if (!videoId) {
-        if (message) {
-          message.innerHTML = "<strong>YouTube video is not configured</strong><p>Enter a valid 11-character YouTube video ID or a YouTube video URL in YOUTUBE_CONFIG.</p>";
-        }
-        return;
-      }
-
-      // Show a lightweight YouTube thumbnail first. Load the full iframe only after an intentional tap.
-      const facade = document.createElement("button");
-      facade.type = "button";
-      facade.className = "youtube-facade";
-      facade.setAttribute("aria-label", "Play featured YouTube video");
-
-      const thumbnail = document.createElement("img");
-      thumbnail.src = "https://i.ytimg.com/vi/" + encodeURIComponent(videoId) + "/hqdefault.jpg";
-      thumbnail.alt = "";
-      thumbnail.loading = "lazy";
-      thumbnail.decoding = "async";
-
-      const playIcon = document.createElement("span");
-      playIcon.className = "youtube-play-icon";
-      playIcon.setAttribute("aria-hidden", "true");
-      playIcon.textContent = "▶";
-
-      const label = document.createElement("span");
-      label.className = "youtube-facade-label";
-      label.textContent = "Play video";
-
-      facade.append(thumbnail, playIcon, label);
-      if (message) message.remove();
-      player.appendChild(facade);
-
-      facade.addEventListener("click", () => {
-        const iframe = document.createElement("iframe");
-        iframe.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(videoId) + "?autoplay=1&rel=0&playsinline=1";
-        iframe.title = "FTG Box featured YouTube video";
-        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen";
-        iframe.allowFullscreen = true;
-        iframe.loading = "eager";
-        iframe.referrerPolicy = "strict-origin-when-cross-origin";
-        facade.replaceWith(iframe);
-      }, { once: true });
-    })();
-
-
-
-    // Anti-AdBlock runs in an independent script below.
-
     // Single-page navigation.
     const nav = document.getElementById("primary-nav");
     const navToggle = document.getElementById("nav-toggle");
