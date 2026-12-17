@@ -260,12 +260,16 @@
       border-radius: 18px;
       background: #000;
       box-shadow: var(--shadow), 0 0 28px rgba(139,92,246,.10);
+      margin-inline: auto;
+      scroll-margin-top: var(--header-space, 76px);
     }
     @media (orientation: landscape) and (max-height: 540px) {
       .player-shell {
-        max-width: calc(100vh * 16 / 9);
-        max-width: calc(100svh * 16 / 9);
-        margin-inline: auto;
+        max-width: calc((100vh - var(--header-space, 76px) - 4px) * 16 / 9);
+        max-width: min(
+          calc((100dvh - var(--header-space, 76px) - env(safe-area-inset-bottom) - 4px) * 16 / 9),
+          calc(100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)))
+        );
       }
     }
     .player-frame {
@@ -284,6 +288,13 @@
       height: 100%;
       border: 0;
       background: #000;
+    }
+    .player-frame iframe:not(:fullscreen) {
+      max-width: none;
+      width: var(--preview-width, 100%);
+      height: var(--preview-height, 100%);
+      transform-origin: top left;
+      transform: var(--preview-scale, none);
     }
     .player-footnote { margin: 12px 0 0; color: var(--muted); font-size: .83rem; }
 
@@ -1243,6 +1254,69 @@
       </div>
     </div>
   </footer>
+
+  <script>
+    // Preserve the Drive browsing context and playback position across resizes.
+    (() => {
+      const frame = document.getElementById("video-player");
+      const shell = frame.parentElement;
+      const header = document.querySelector(".site-header");
+      const landscape = matchMedia("(orientation: landscape)");
+      let wasVisible = false;
+
+      function fitPlayer() {
+        shell.style.setProperty("--header-space", Math.ceil(header.getBoundingClientRect().height) + "px");
+        const { width, height } = frame.getBoundingClientRect();
+        if (!width || !height) return;
+        // Give Drive's own controls a wider layout viewport on narrow screens.
+        // Scale both axes together. Never resize the document inside the iframe.
+        if (width >= 448) {
+          for (const name of ["width", "height", "scale"]) frame.style.removeProperty("--preview-" + name);
+          return;
+        }
+        const scale = width / 448;
+        frame.style.setProperty("--preview-width", width / scale + "px");
+        frame.style.setProperty("--preview-height", height / scale + "px");
+        frame.style.setProperty("--preview-scale", "scale(" + scale + ")");
+      }
+
+      function alignPlayer() {
+        if (document.fullscreenElement || !shell.getClientRects().length) return;
+        fitPlayer();
+        shell.scrollIntoView({ block: "center", behavior: "instant" });
+      }
+
+      fitPlayer();
+      if ("ResizeObserver" in window) {
+        const observer = new ResizeObserver(fitPlayer);
+        observer.observe(header);
+        observer.observe(frame);
+      } else {
+        window.addEventListener("resize", fitPlayer);
+      }
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(([entry]) => {
+          wasVisible = entry.intersectionRatio >= 0.5;
+        }, { threshold: 0.5 }).observe(shell);
+      }
+      const onRotate = () => {
+        if (wasVisible || document.activeElement === frame.querySelector("iframe")) {
+          requestAnimationFrame(alignPlayer);
+        }
+      };
+      if (landscape.addEventListener) landscape.addEventListener("change", onRotate);
+      else landscape.addListener(onRotate);
+      document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement) requestAnimationFrame(alignPlayer);
+      });
+      document.querySelector('a[href="#player-section"]').addEventListener("click", event => {
+        if (!landscape.matches || innerHeight > 540) return;
+        event.preventDefault();
+        history.replaceState(null, "", "#player-section");
+        alignPlayer();
+      });
+    })();
+  </script>
 
   <script>
     // Single-page navigation.
