@@ -317,6 +317,35 @@
       cursor: pointer;
       vertical-align: middle;
     }
+    .player-shell.expanded {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-width: none;
+      border: none;
+      border-radius: 0;
+      padding: calc(44px + env(safe-area-inset-top)) max(env(safe-area-inset-left), env(safe-area-inset-right)) env(safe-area-inset-bottom);
+      overscroll-behavior: contain;
+    }
+    .expanded .player-frame {
+      max-width: calc((100vh - 44px) * 16 / 9);
+      max-width: calc((100dvh - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9);
+    }
+    .player-close {
+      position: absolute;
+      right: env(safe-area-inset-right);
+      top: env(safe-area-inset-top);
+      background: #000;
+      border: none;
+      height: 44px;
+      padding: 0 16px;
+      cursor: pointer;
+    }
     .player-footnote { margin: 12px 0 0; color: var(--muted); font-size: .83rem; }
 
 
@@ -698,6 +727,7 @@
         </div>
 
         <div class="player-shell">
+          <button hidden type="button" class="player-close">Exit expanded view ×</button>
           <div class="player-frame" id="video-player">
             <iframe
               src="https://drive.google.com/file/d/1_4znzRd2lzfL4FOxcJOHWQr2hT1G3j3s/preview"
@@ -713,7 +743,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>
             Fullscreen
           </button>
-          <span role="status">Use the player to play or pause.</span>
+          <span>Use the player to play or pause.</span>
         </p>
 
         <!-- Adsterra placements: Native Banner and 468x60 Banner below the video player -->
@@ -1287,18 +1317,30 @@
       const shell = frame.parentElement;
       const preview = frame.querySelector("iframe");
       const expand = document.querySelector(".player-expand");
-      if (document.fullscreenEnabled && preview.requestFullscreen) {
-        expand.hidden = false;
-        expand.addEventListener("click", async () => {
-          try {
-            // Use the top-level user gesture instead of forwarding it through Drive.
-            await preview.requestFullscreen();
-            expand.nextElementSibling.textContent = "Use the player to play or pause.";
-          } catch {
-            expand.nextElementSibling.textContent = "Fullscreen unavailable. Try rotating your device.";
-          }
-        });
+      const close = shell.querySelector(".player-close");
+      function setExpanded(open) {
+        shell.classList.toggle("expanded", open);
+        close.hidden = !open;
+        (open ? close : expand).focus({ preventScroll: true });
+        fitPlayer();
+        if (!open) requestAnimationFrame(alignPlayer);
       }
+      close.addEventListener("click", () => setExpanded(false));
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !close.hidden) setExpanded(false);
+      });
+      expand.hidden = false;
+      expand.addEventListener("click", async () => {
+        if (document.fullscreenEnabled && preview.requestFullscreen) {
+          try {
+            await preview.requestFullscreen();
+            return;
+          } catch {
+            // Some browsers reject fullscreen even with a user gesture.
+          }
+        }
+        setExpanded(true);
+      });
       const header = document.querySelector(".site-header");
       const landscape = matchMedia("(orientation: landscape)");
       let wasVisible = false;
@@ -1322,7 +1364,7 @@
       }
 
       function alignPlayer() {
-        if (document.fullscreenElement || !shell.getClientRects().length) return;
+        if (!close.hidden || document.fullscreenElement || !shell.getClientRects().length) return;
         fitPlayer();
         shell.scrollIntoView({ block: "center", behavior: "instant" });
       }
