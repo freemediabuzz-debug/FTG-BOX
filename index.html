@@ -1111,13 +1111,19 @@
         if (running || detected || !document.body) return;
         running = true;
         try {
-          const failedUrls = Array.from(new Set(signals.failed || []));
-          const loadedUrls = Array.from(new Set(signals.loaded || []));
-          const tags = getAdTags();
           const baits = await checkBaits();
+          // Count each configured placement once. Ignore optional provider child scripts.
+          const loadedUrls = expected.filter(url => signals.loaded.includes(url));
+          const failedUrls = expected.filter(url => signals.failed.includes(url) && !loadedUrls.includes(url));
+          const tags = getAdTags();
+          if (debug) {
+            log("Popunder / Social Bar script status (not impressions)",
+              ...[expected[0], expected[3]].map(url => loadedUrls.includes(url) ? "loaded" :
+                failedUrls.includes(url) ? "failed" : tags.has(url) ? "pending" : "absent"));
+          }
           const native = document.getElementById("container-9a8293f91bae353945f4f12e8b5435f3");
           const adArea = native && native.closest(".ad-area");
-          const nativeHidden = Boolean(native && (
+          const nativeHidden = Boolean(native && !native.closest(".page-view.hidden") && (
             native.hidden ||
             getComputedStyle(native).display === "none" ||
             (recoveryMode
@@ -1131,7 +1137,9 @@
                  (adArea && getComputedStyle(adArea).visibility === "hidden")))
           ));
           const elapsed = Date.now() - signals.startedAt;
-          const missing = elapsed >= 9000 ? expected.filter(url => !tags.has(url)) : [];
+          const missing = document.readyState !== "loading" && elapsed >= 9000
+            ? expected.filter(url => !tags.has(url) && !loadedUrls.includes(url) && !failedUrls.includes(url))
+            : [];
           const adAreaElements = adArea ? adArea.querySelectorAll("iframe, img, a").length : 0;
           const nativeChildren = native ? native.childElementCount : 0;
           const placementUnconfirmed = elapsed >= 15000 &&
@@ -1149,8 +1157,7 @@
           // ad container's computed style: these can remain hidden from stale filter rules.
           // In recovery, require direct evidence that the configured provider scripts are
           // missing/blocked; an empty or hidden ad impression alone is not enough.
-          const recoveryNetworkSignal = failedUrls.length >= 2 || missing.length >= 2 ||
-            (failedUrls.length >= 1 && missing.length >= 1);
+          const recoveryNetworkSignal = networkSignal || missingSignal || mixedSignal;
           const blockedNow = recoveryMode
             ? recoveryNetworkSignal
             : normalBlockedNow;
@@ -1188,7 +1195,7 @@
             renderNotice(
               "blocked",
               recoveryMode
-                ? "FTG Box still detects cosmetic filtering or a hidden ad placement during recovery. Check that all content-blocking extensions are disabled for this website, then reload and check again."
+                ? "Two or more advertising scripts failed or are missing. Check your connection and site filters, then reload. The advertising provider may also be unavailable."
                 : "FTG Box detected that one or more advertising scripts or ad-related page elements may be blocked. Please disable your content blocker for this website, then reload and check again. An ad-provider outage or network/DNS problem can also cause a detection.",
             );
             return;
